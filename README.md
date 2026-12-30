@@ -1,4 +1,4 @@
-![Animation: 60 landings each in the same gusts. The first LQR lands 31, the late-braking LQR 35, the AI pilot 58](img/race.webp)
+![Animation: a simulated rocket brakes and lands on a real desk, filmed with a phone](img/desk.webp)
 
 <h1 align="center">Desk-Lander</h1>
 
@@ -13,9 +13,11 @@
 **A rocket with one engine has to brake, tilt and land upright. I wrote a controller for it, trained an AI pilot by trial and error, and raced them in the
 same gusts. The AI won. Then I taught my controller the AI's trick, braking late and hard, and it still lost.**
 
-You can also land the rocket on your own desk, in a phone video.
+The desk above is mine, filmed on a phone. The rocket is simulated, and you can [land it on your own desk](#land-it-on-your-desk) too.
 
 ## The race
+
+![Animation: 60 landings each in the same gusts. The first LQR lands 31, the late-braking LQR 35, the AI pilot 58](img/race.webp)
 
 | Landed, out of 500 | First LQR | Late-braking LQR | AI pilot |
 |---|---|---|---|
