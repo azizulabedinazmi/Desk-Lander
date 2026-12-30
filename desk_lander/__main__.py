@@ -1,8 +1,9 @@
 """Land a simulated rocket.
 
 python -m desk_lander                  60 landings with sliders
-python -m desk_lander race --wind 3    the LQR controller against the AI pilot, same starts and gusts
-python -m desk_lander compare          landing rates of all three pilots
+python -m desk_lander race --wind 3    both LQR controllers and the AI pilot, same starts and gusts
+python -m desk_lander compare          landing rates of all four pilots
+python -m desk_lander film --wind 3    the race as a high-resolution film
 python -m desk_lander land desk.mov    land it on your desk, in your own video
 """
 
@@ -12,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import camera, compare, desk, render
+from . import camera, compare, desk, film, render
 from .flight import Settings
 from .window import PILOTS, Window, knobs
 
@@ -40,7 +41,7 @@ def arguments() -> argparse.Namespace:
     p = argparse.ArgumentParser(
         prog="desk_lander", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    p.add_argument("what", nargs="?", choices=["fly", "race", "compare", "land"], default="fly")
+    p.add_argument("what", nargs="?", choices=["fly", "race", "compare", "film", "land"], default="fly")
     p.add_argument("video", nargs="?", type=Path)
     for f in knobs(Settings):
         m = f.metadata
@@ -51,8 +52,9 @@ def arguments() -> argparse.Namespace:
             help=f"{m['text']}: {m['low']} to {m['high']}",
         )
     p.add_argument("--pilot", choices=list(PILOTS), default="lqr", help="fly or land: who flies")
-    p.add_argument("--save", type=Path, help="fly or race: save a .gif or .png and don't open the window")
-    p.add_argument("-o", "--out", type=Path, help="compare or land: where to save the result")
+    p.add_argument("--save", type=Path, help="fly or race: save a .webp, .gif or .png and don't open the window")
+    p.add_argument("-o", "--out", type=Path, help="compare, film or land: where to save the result")
+    p.add_argument("--tall", action="store_true", help="film: 1080 x 1350 for a phone screen, instead of 1600 x 900")
     p.add_argument("--frame", type=int, default=0, help="land: the picture you click on (default: the middle one)")
     p.add_argument("--spot", type=pair, metavar="X,Y", help="land: landing spot, to skip clicking")
     p.add_argument("--outline", type=pair, nargs="+", metavar="X,Y", help="land: corners around bare desk")
@@ -117,6 +119,8 @@ def main() -> None:
         out.parent.mkdir(parents=True, exist_ok=True)
         compare.compare(out)
         print(out.with_suffix(".md").read_text(encoding="utf8"))
+    elif args.what == "film":
+        film.make(settings, args.out or Path("out/race.mp4"), args.tall)
     elif args.what == "land":
         land(args, settings)
     else:
@@ -124,7 +128,7 @@ def main() -> None:
             import matplotlib.pyplot as plt
 
             plt.switch_backend("agg")
-        window = Window(settings, pilots=("lqr", "ai") if args.what == "race" else (args.pilot,))
+        window = Window(settings, pilots=("lqr", "late", "ai") if args.what == "race" else (args.pilot,))
         window.save(args.save) if args.save else window.show()
 
 

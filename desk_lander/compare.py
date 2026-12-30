@@ -7,15 +7,20 @@ from pathlib import Path
 import numpy as np
 
 from .ai import Pilot
-from .control import Lander, Original
+from .control import Lander, LateLander, Original
 from .flight import G, Settings, fly, possible, random_starts
 
 WINDS = (0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0)
 GRAVITIES = (1.6, 3.7, 6.0, 9.81, 12.0, 15.0, 18.0, 25.0)
-PILOTS = {"desk-rocket's": Original, "Our LQR": Lander, "AI pilot": Pilot}
-LOOKS = {"desk-rocket's": ("#D55E00", "s"), "Our LQR": ("#0072B2", "o"), "AI pilot": ("#009E73", "^")}
+PILOTS = {"desk-rocket's": Original, "First LQR": Lander, "Late-braking LQR": LateLander, "AI pilot": Pilot}
+LOOKS = {
+    "desk-rocket's": ("#D55E00", "s"),
+    "First LQR": ("#0072B2", "o"),
+    "Late-braking LQR": ("#CC79A7", "D"),
+    "AI pilot": ("#009E73", "^"),
+}
 FLIGHTS = 500
-SEED = 5000  # never used for tuning the LQR (1000, 1001) or for training and choosing the AI pilot (2000)
+SEED = 5000  # never used for tuning the LQRs (1000, 1001) or for training and choosing the AI pilot (2000)
 
 
 def landings(job) -> np.ndarray:
@@ -42,22 +47,28 @@ def compare(out: Path, workers: int = 6) -> dict:
     return results
 
 
+def verdict(results: dict, one: str, other: str, kind: str, v: float) -> str:
+    """Who landed more, if the gap is bigger than luck explains."""
+    if kind == "gravity" and not possible(Settings(gravity=v)):
+        return "engine too weak"
+    a, b = results[one, kind, v], results[other, kind, v]
+    p = chance(a, b)
+    if p >= 0.05:
+        return "no clear gap"
+    return f"{one if a.mean() > b.mean() else other} better ({'p < 0.001' if p < 0.001 else f'p = {p:.3f}'})"
+
+
 def _table(results: dict, path: Path) -> None:
     names = list(PILOTS)
-    lines = [f"| Setting | {' | '.join(names)} | LQR against AI |", "|---" * (len(names) + 2) + "|"]
+    pairs = [("Late-braking LQR", "First LQR"), ("Late-braking LQR", "AI pilot")]
+    heads = ["Setting", *names, *(f"{a} against {b}" for a, b in pairs)]
+    lines = [f"| {' | '.join(heads)} |", "|---" * len(heads) + "|"]
     for kind, values in (("wind", WINDS), ("gravity", GRAVITIES)):
         for v in values:
-            flown = [results[n, kind, v] for n in names]
-            p = chance(flown[1], flown[2])
-            verdict = (
-                "no clear gap" if p >= 0.05 else ("AI" if flown[2].mean() > flown[1].mean() else "LQR") + " better"
+            rates = [f"{100 * results[n, kind, v].mean():.1f}%" for n in names]
+            lines.append(
+                f"| {' | '.join([f'{kind} {v:g}', *rates, *(verdict(results, *p, kind, v) for p in pairs)])} |"
             )
-            if kind == "gravity" and not possible(Settings(gravity=v)):
-                verdict = "engine too weak for anyone"
-            elif p < 0.05:
-                verdict += " (p < 0.001)" if p < 0.001 else f" (p = {p:.3f})"
-            rates = " | ".join(f"{100 * f.mean():.1f}%" for f in flown)
-            lines.append(f"| {kind} {v:g} | {rates} | {verdict} |")
     path.write_text("\n".join(lines) + "\n", encoding="utf8")
 
 

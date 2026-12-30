@@ -44,3 +44,24 @@ and at every gravity the engine can manage, so there is only room to win from wi
 - Changed after two 5-minute trials and before the official runs: more low-gravity practice, a slightly higher reward for
   experimenting. Trials were checked on validation flights only.
 - Gaps are judged flight by flight (McNemar's test), because both fly the same flights.
+
+## The rematch (added 2026-12-31, before tuning)
+
+**Question.** Was the AI's advantage its plan (fall fast, brake late and hard) or the neural network? Give the LQR the same
+kind of plan and race again.
+
+**Rules, fixed before tuning**
+- The AI pilot stays exactly as it is. The first LQR stays in the chart.
+- The new LQR gets the plan's idea from the AI, but none of its numbers. How hard it burns is tuned like the other gains.
+- Tuning uses the same practice settings and seeds as the first LQR (1000, 1001) and about as many flights (100,000).
+- The race uses the same 500 starts and gusts per setting (seed 5000), flown once with the final gains.
+- Afterwards, on new flights (seed 7000): shifted gusts, the unfamiliar wind, and changed engines.
+
+**Amended during tuning.** The first two late-braking designs failed on practice flights (77% on average, against 91% for
+the first LQR) and used about 240,000 flights, more than planned. Both steered without knowing the engine's tilt limit.
+The third design plans a path the engine can fly and uses the LQR for deviations from it. It must land about 100% in calm
+air before any tuning, then gets one tuning run of 120 tries (108,000 flights) on the same seeds. Its best version races
+once, whatever it scores.
+
+**Result.** The late-braking LQR beat the first one at wind 3 (58% against 50%) and wind 4 (36% against 25%), lost to it at
+gravity 1.6 and 6, and stayed far behind the AI (98% and 91%). So the plan was a small part of the AI's advantage.

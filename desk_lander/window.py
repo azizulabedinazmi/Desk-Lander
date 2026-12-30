@@ -1,6 +1,7 @@
-"""python -m desk_lander: 60 landings at once, with sliders. `race` shows two pilots flying the same starts and gusts."""
+"""python -m desk_lander: 60 landings at once, with sliders. `race` shows three pilots flying the same starts and gusts."""
 
 from dataclasses import fields, replace
+from functools import partial
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -9,14 +10,15 @@ from matplotlib.animation import FuncAnimation, PillowWriter
 from matplotlib.widgets import Slider
 
 from .ai import Pilot
-from .control import Gains, Lander, Original
+from .control import Gains, Lander, LateGains, LateLander, Original
 from .flight import DT, START, G, Settings, fly, random_starts
 
 FPS, EVERY, PAUSE = 25, 6, 30  # pictures per second, flight steps per picture, pictures to hold the ending
 SHAPE = np.array([(-4.5, 0), (-7, 0), (-4.5, 14), (-4.5, 36), (0, 50), (4.5, 36), (4.5, 14), (7, 0)])  # metres
 BLUE, RED = "#6ea8ff", "#ff5a4a"
-PILOTS = {"lqr": Lander, "ai": Pilot, "original": Original}
-NAMES = {"lqr": "LQR controller", "ai": "AI pilot", "original": "desk-rocket's controller"}
+PILOTS = {"lqr": Lander, "late": LateLander, "ai": Pilot, "original": Original}
+NAMES = {"lqr": "First LQR", "late": "Late-braking LQR", "ai": "AI pilot", "original": "desk-rocket's controller"}
+TUNABLE = {"lqr": Gains, "late": LateGains}
 
 
 def knobs(kind) -> list:
@@ -60,15 +62,17 @@ class Sky:
 
 
 class Window:
-    """One pilot with its dials, or two pilots side by side."""
+    """One pilot with its dials, or several side by side."""
 
-    def __init__(self, settings: Settings, gains: Gains = Gains(), pilots: tuple = ("lqr",), count: int = 60):  # noqa: B008
+    def __init__(self, settings: Settings, pilots: tuple = ("lqr",), count: int = 60):
         plt.style.use("dark_background")
-        self.settings, self.gains, self.pilots, self.count = settings, gains, pilots, count
-        self.figure = plt.figure(figsize=(12, 8), num="Desk-Lander")
+        self.settings, self.pilots, self.count = settings, pilots, count
+        self.gains = TUNABLE[pilots[0]]() if len(pilots) == 1 and pilots[0] in TUNABLE else None
+        wide = max(len(pilots), 2)
+        self.figure = plt.figure(figsize=(6 * wide, 8), num="Desk-Lander")
         shown = [(settings, f) for f in knobs(Settings)]
-        if pilots == ("lqr",):
-            shown += [(gains, f) for f in knobs(Gains)]
+        if self.gains:
+            shown += [(self.gains, f) for f in knobs(type(self.gains))]
         share = 0.034 * len(shown) + 0.03
         self.sliders = {}
         for i, (values, f) in enumerate(shown):
@@ -77,8 +81,9 @@ class Window:
             slider = Slider(axes, m["text"], m["low"], m["high"], valinit=getattr(values, f.name))
             slider.on_changed(self._moved)
             self.sliders[f.name] = slider
-        self.left = self.figure.add_axes([0.06, share + 0.07, 0.42, 0.87 - share])
-        self.right = self.figure.add_axes([0.56, share + 0.07, 0.42, 0.87 - share])
+        places = [[(i + 0.12) / wide, share + 0.07, 0.84 / wide, 0.87 - share] for i in range(wide)]
+        self.places = [self.figure.add_axes(place) for place in places]
+        self.right = self.places[-1]
         self.figure.canvas.mpl_connect("key_press_event", self._key)
         self.changed = self.paused = False
         self.launch()
@@ -94,14 +99,17 @@ class Window:
         """Fly all of them again with whatever the sliders say now."""
         picked = {name: s.val for name, s in self.sliders.items()}
         self.settings = replace(self.settings, **{f.name: picked[f.name] for f in knobs(Settings)})
-        self.gains = replace(self.gains, **{f.name: picked[f.name] for f in knobs(Gains) if f.name in picked})
+        if self.gains:
+            self.gains = replace(self.gains, **{f.name: picked[f.name] for f in knobs(type(self.gains))})
         first = START.copy()
         first[4] = np.radians(self.settings.start_tilt)
         starts = np.vstack([first, random_starts(self.settings, self.count - 1, 3)])
         self.skies = []
-        for name, axes in zip(self.pilots, (self.left, self.right), strict=False):
-            tuned = (lambda s, x: Lander(s, x, self.gains)) if name == "lqr" else PILOTS[name]
-            self.skies.append(Sky(axes, fly(tuned, starts, self.settings, 4), self.settings, NAMES[name]))
+        for name, axes in zip(self.pilots, self.places, strict=False):
+            extra = {"gains": self.gains} if self.gains else {}
+            self.skies.append(
+                Sky(axes, fly(partial(PILOTS[name], **extra), starts, self.settings, 4), self.settings, NAMES[name])
+            )
         self.landed = self.skies[0].landed
         self.frames = max(s.frames for s in self.skies)
         self.frame, self.changed, self.now = 0, False, None

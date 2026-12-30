@@ -56,8 +56,9 @@ landings at wind 2 from 86% to 68%.
 About half the flights crash at wind 3. This guide first blamed gusts in the last second, when there's no time left to
 react. The AI pilot below showed that was wrong: it lands 98% in the same gusts, with the same engine.
 
-The likely limit is the plan. Braking evenly uses about half the engine's power and takes 16 seconds, so the rocket spends
-a long time in the wind and has only a gentle burn to steer with.
+So the limit is this controller, not the rocket. Part of it is the plan: braking evenly uses about half the engine's power
+and takes 16 seconds, so the rocket spends a long time in the wind with only a gentle burn to steer with. The rematch in
+section 6 measures how big a part.
 
 ## 5. The AI pilot
 
@@ -93,29 +94,54 @@ hurry safely. Two 5-minute trials with the same seed show the difference:
 | Time is free | 18 s | 23 m/s | 53% |
 | Time costs a little | 9 s | 44 m/s | 69% |
 
-With free time it comes down as gently as the LQR and lands about as often. So the fast plan seems to be most of the
-advantage in wind, more than the neural network. That's one pair of short trials, so take it as a strong hint.
+This guide first took that as a hint that the fast plan was most of the AI's advantage. The rematch below says it isn't.
 
-**Was it fair?** Both know the rocket's state and gravity, and neither is told the wind. The LQR is also told the engine's
-power and tilt limit, which the AI isn't. Three checks, on 400 new flights each:
+**Was it fair?** All pilots know the rocket's state and gravity, and none is told the wind. The LQRs are also told the
+engine's power and tilt limit, which the AI isn't. Three checks, on 400 new flights each:
 
-| At wind 3 | LQR | AI |
-|---|---|---|
-| Normal gusts | 48% | 98% |
-| Gusts that change at random moments, in case it had learned their rhythm | 48% | 98% |
-| A different kind of wind it never trained on | 32% | 92% |
-| Its wind sense switched off | | 76% |
+| At wind 3 | First LQR | Late-braking LQR | AI |
+|---|---|---|---|
+| Normal gusts | 48% | 57% | 98% |
+| Gusts that change at random moments, in case the AI had learned their rhythm | 46% | 60% | 98% |
+| A different kind of wind nobody practised in | 48% | 67% | 99% |
+
+With its wind sense switched off, the AI still lands 76%.
 
 **What it costs.** Braking late leaves no room for surprises. With engine power 1.5, which it never trained on, the LQR
 lands 98% and the AI none. With an engine that tilts only 8 degrees it's 100% against 65%. The LQR has two
 advantages here: it's told the engine's limits and works out its reactions again from them, and its tuning included some
-flights with a weak engine and a small tilt. The network isn't told and never practised. Training on those settings too might fix that, and
-an LQR planned around a late, hard burn might close the gap in wind. Neither has been tried.
+flights with a weak engine and a small tilt. The network isn't told and never practised. Training on those settings too
+might fix that. It hasn't been tried.
 
-The LQR's four main gains were tuned on far fewer flights, about 100,000. More tuning of the same plan would help less than
-a better plan, but that hasn't been tested either.
+## 6. The rematch
 
-## 6. The desk
+Could the LQR win with the AI's plan? The [late-braking LQR](../desk_lander/control.py) falls on a small burn, then brakes
+hard. It took three designs:
+
+1. **Same steering, later braking.** It landed 77% of its practice flights, against 91% for the first LQR. The steering asked
+   for swings the engine couldn't make, because an LQR doesn't know the engine has a tilt limit. A test showed that: allow
+   the engine to tilt 45 degrees instead of 15, and Moon landings go from 32% to 88%.
+2. **A cap on leaning.** Still 77%.
+3. **A planned path.** It first plans one whole flight that the engine can really fly, keeping 30% of the tilt in reserve. The
+   LQR then only corrects what differs from that path. If braking late leaves too little time, it plans to brake earlier.
+   This one reached 90% in practice, with better results in wind.
+
+Then it raced once, on the same 500 starts and gusts:
+
+| | First LQR | Late-braking LQR | AI |
+|---|---|---|---|
+| Wind 3 | 50% | 58% | 98% |
+| Wind 4 | 25% | 36% | 91% |
+| Time in the air at wind 3 | 16 s | 10 s | 8 s |
+
+So braking late helps, but it's a small part of the AI's lead: 8 of 48 points at wind 3. What's left is probably how the AI
+steers. An LQR corrects errors in proportion and ignores the engine's limits. The network practised right at those limits.
+That's a guess, not something measured. A controller that plans again many times a second with the limits built in (model
+predictive control) would be the way to test it.
+
+The new LQR also gave something up: 94% on the Moon and 90% with engine power 1.5, where the first one lands 100% and 98%.
+
+## 7. The desk
 
 - **Where the phone was.** COLMAP finds small details, matches them between frames, and works out which camera positions
   explain how they moved. This is structure from motion.

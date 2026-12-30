@@ -80,3 +80,22 @@ def test_luck_test_counts_only_the_flights_that_differ():
 
     a, b = np.array([True] * 10 + [False] * 5), np.array([True] * 10 + [True] * 5)
     assert chance(a, a) == 1 and chance(a, b) == pytest.approx(2 / 2**5)
+
+
+def test_the_late_braking_lqr_lands_in_calm_air():
+    from desk_lander.control import LateLander
+
+    for s in (Settings(), Settings(gravity=3.7), Settings(engine=1.5)):
+        flights = fly(LateLander, random_starts(s, 60, 1), s, 2)
+        assert np.mean([f.landed for f in flights]) > 0.8
+
+
+def test_the_film_counts_what_really_happened():
+    from desk_lander.film import Film
+
+    film = Film(Settings(wind=3), (320, 400), pilots=("lqr", "ai"), count=8)
+    assert film.frame(0).shape == (400, 320, 3)
+    glow = np.zeros_like(film.back)
+    for panel in film.panels:
+        good, bad = panel.draw(film.back.copy(), glow, film.steps)
+        assert (good, good + bad) == (panel.landed.sum(), 8)
