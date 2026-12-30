@@ -26,3 +26,21 @@ moving pad, a browser version.
 
 **Cases that must not break it:** a setting where the engine is too weak; a rocket that never comes down (time limit);
 a video without enough detail; clicked points not on the desk; a landing spot that leaves the picture.
+
+## The AI pilot and the race (added 2026-12-31, before training)
+
+**Question.** Can a pilot trained only by trial and error beat the LQR controller? The LQR already lands 100% in calm air
+and at every gravity the engine can manage, so there is only room to win from wind 1.5 up. Losing or tying is a result.
+
+**Rules, fixed before training**
+- The pilot sees the rocket's state, gravity, its own past commands, and the sideways push its own engine doesn't explain
+  (averaged over its last two decisions). It never sees the wind, the wind setting or the time.
+- It learns from scratch with PPO. Nothing from the LQR, and no braking formula, goes into its reward or inputs.
+- One network for every setting. It trains on wind 0 to 4 on Earth and gravity 1.5 to 19, with the standard engine.
+- It decides 20 times a second and holds each command. The LQR decides 100 times a second.
+- Budget: once the recipe works, 3 random seeds of 15 minutes each on this PC. The seed that lands most on
+  validation flights (seed 2000) races. All three are reported.
+- The race: the same 500 starts and gusts per setting as the earlier chart (seed 5000), flown once, in `flight.fly`.
+- Changed after two 5-minute trials and before the official runs: more low-gravity practice, a slightly higher reward for
+  experimenting. Trials were checked on validation flights only.
+- Gaps are judged flight by flight (McNemar's test), because both fly the same flights.

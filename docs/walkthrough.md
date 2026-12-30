@@ -4,6 +4,8 @@ The code is in [control.py](../desk_lander/control.py) and is short enough to re
 
 ## The problem
 
+This guide covers the LQR controller first, then the AI pilot that beat it, then the desk video.
+
 The controller sets two things: engine power, and how far the engine tilts. That has to control four: height, sideways
 position, speed and tilt. Three facts make it hard:
 
@@ -49,12 +51,58 @@ The rocket knows what its own engine should have done to its speed. Any differen
 into the LQR as one more number, along with a guess that a gust lasts about a second. Switching it off drops
 landings at wind 2 from 86% to 68%.
 
-## 4. What still fails
+## 4. Where it runs out
 
-Stronger gusts still win: about half land at wind 3. A gust in the last second arrives when there is no time left to lean,
-push and stand up again. Part of that is the engine: letting it tilt 30 degrees instead of 15 raises 51% to 67%.
+About half the flights crash at wind 3. This guide first blamed gusts in the last second, when there's no time left to
+react. The AI pilot below showed that was wrong: it lands 98% in the same gusts, with the same engine.
 
-## 5. The desk
+The real limit is the plan. Braking evenly uses about half the engine's power and takes 16 seconds, so the rocket spends
+a long time in the wind and has only a gentle burn to steer with.
+
+## 5. The AI pilot
+
+The [AI pilot](../desk_lander/ai.py) is a neural network with two layers of 64 units. It gets 19 numbers and gives two:
+engine power and engine tilt. Nobody told it how to land. In [training](../desk_lander/train.py), 4,096 rockets fly at
+once. Commands that turned out better than expected become more likely and worse ones less likely (the method is called
+PPO). It practised on 1.7 million flights, which took 15 minutes on a laptop with an RTX 4060.
+
+It scores each touchdown by distance, tilt and speed, with a bonus for a real landing, and every second in the air costs
+a little. The scoring took three tries, and each failure is a good lesson:
+
+1. The score only noticed speeds close to a landing. It learned to dive into the target at 60 m/s, perfectly upright.
+2. Crashes scored below zero. It learned to fly away, because that put off the bad score.
+3. Time was free. It landed, but floated down for 30 seconds.
+
+**What it discovered.** It falls fast, then brakes late and hard. Real boosters do the same and call it a hoverslam. Median
+flights at wind 3:
+
+| | LQR | AI |
+|---|---|---|
+| Time in the air | 16 s | 8 s |
+| Falling speed at 100 m | 22 m/s | 49 m/s |
+| Average burn in the last 5 s | 12.7 m/s² | 20.3 m/s² |
+
+Half the time means half the gusts, and a harder burn turns the rocket faster. The two halves only work together: with the
+AI's throttle and the LQR's steering 48% land, and the other way round also 48%.
+
+**Was it fair?** Both see the same things, and neither is told the wind. Three checks, on 400 new flights each:
+
+| At wind 3 | LQR | AI |
+|---|---|---|
+| Normal gusts | 48% | 98% |
+| Gusts that change at random moments, in case it had learned their rhythm | 48% | 98% |
+| A different kind of wind it never trained on | 32% | 92% |
+| Its wind sense switched off | | 76% |
+
+**What it costs.** Braking late leaves no room for surprises. With engine power 1.5, which it never trained on, the LQR
+lands 98% and the AI none. With an engine that tilts only 8 degrees it's 100% against 65%. The LQR works out its reactions
+again from the new numbers. The network only knows what it practised. Training on those settings too might fix that, and
+an LQR planned around a late, hard burn might close the gap in wind. Neither has been tried.
+
+The LQR's four main gains were tuned on far fewer flights, about 100,000. More tuning of the same plan would help less than
+a better plan, but that hasn't been tested either.
+
+## 6. The desk
 
 - **Where the phone was.** COLMAP finds small details, matches them between frames, and works out which camera positions
   explain how they moved. This is structure from motion.

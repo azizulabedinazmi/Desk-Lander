@@ -118,12 +118,14 @@ def _job(job) -> bytes:
     return draw(*job).tobytes()
 
 
-def plan(work: Path, desk: Desk, settings: Settings, height: float, direction: float, seed: int = 3) -> Shot:
+def plan(
+    work: Path, desk: Desk, settings: Settings, height: float, direction: float, pilot=Lander, seed: int = 3
+) -> Shot:
     """The shot, with cameras scaled up to the size of the full pictures."""
     names = list((work / "full").glob("*.jpg"))
     big, small = (cv2.imread(str(work / f / "0001.jpg")).shape[1] for f in ("full", "frames"))
     K = desk.cameras.K * np.array([[big / small], [big / small], [1]])
-    flight = fly(Lander, random_starts(settings, 1, seed), settings, seed + 1)[0]
+    flight = fly(pilot, random_starts(settings, 1, seed), settings, seed + 1)[0]
     a = np.radians(direction)
     across = np.array([np.cos(a), 0, np.sin(a)])
     return Shot(work, Cameras(desk.cameras.poses, K), flight, len(names), height / 54, across, height)

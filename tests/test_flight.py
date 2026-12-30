@@ -72,4 +72,11 @@ def test_window_flies_again_when_a_slider_moves():
     w.sliders["engine"].set_val(0.8)
     w.tick()
     w.draw(w.frames - 1)
-    assert before == 6 and w.landed.sum() == 0 and "6 crashed" in w.title.get_text()
+    assert before == 6 and w.landed.sum() == 0 and "6 crashed" in w.skies[0].title.get_text()
+
+
+def test_luck_test_counts_only_the_flights_that_differ():
+    from desk_lander.compare import chance
+
+    a, b = np.array([True] * 10 + [False] * 5), np.array([True] * 10 + [True] * 5)
+    assert chance(a, a) == 1 and chance(a, b) == pytest.approx(2 / 2**5)

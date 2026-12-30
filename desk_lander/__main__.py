@@ -1,7 +1,8 @@
 """Land a simulated rocket.
 
 python -m desk_lander                  60 landings with sliders
-python -m desk_lander compare          this controller against desk-rocket's
+python -m desk_lander race --wind 3    the LQR controller against the AI pilot, same starts and gusts
+python -m desk_lander compare          landing rates of all three pilots
 python -m desk_lander land desk.mov    land it on your desk, in your own video
 """
 
@@ -13,7 +14,7 @@ import numpy as np
 
 from . import camera, compare, desk, render
 from .flight import Settings
-from .window import Window, knobs
+from .window import PILOTS, Window, knobs
 
 
 def pair(text: str) -> tuple[float, float]:
@@ -39,7 +40,7 @@ def arguments() -> argparse.Namespace:
     p = argparse.ArgumentParser(
         prog="desk_lander", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    p.add_argument("what", nargs="?", choices=["fly", "compare", "land"], default="fly")
+    p.add_argument("what", nargs="?", choices=["fly", "race", "compare", "land"], default="fly")
     p.add_argument("video", nargs="?", type=Path)
     for f in knobs(Settings):
         m = f.metadata
@@ -49,8 +50,8 @@ def arguments() -> argparse.Namespace:
             default=f.default,
             help=f"{m['text']}: {m['low']} to {m['high']}",
         )
-    p.add_argument("--original", action="store_true", help="fly: use desk-rocket's controller")
-    p.add_argument("--save", type=Path, help="fly: save a .gif or .png and don't open the window")
+    p.add_argument("--pilot", choices=list(PILOTS), default="lqr", help="fly or land: who flies")
+    p.add_argument("--save", type=Path, help="fly or race: save a .gif or .png and don't open the window")
     p.add_argument("-o", "--out", type=Path, help="compare or land: where to save the result")
     p.add_argument("--frame", type=int, default=0, help="land: the picture you click on (default: the middle one)")
     p.add_argument("--spot", type=pair, metavar="X,Y", help="land: landing spot, to skip clicking")
@@ -98,7 +99,7 @@ def land(args: argparse.Namespace, settings: Settings) -> None:
 
     place = desk.find(work, clicks["frame"], clicks["spot"], clicks["outline"], clicks["ruler"], clicks["cm"] / 100)
     place.save(work)
-    shot = render.plan(work, place, settings, args.rocket_cm / 100, args.direction)
+    shot = render.plan(work, place, settings, args.rocket_cm / 100, args.direction, PILOTS[args.pilot])
     end = "lands" if shot.flight.landed else "CRASHES"
     print(
         f"this flight {end}, {abs(shot.flight.feet[-1, 0]):.1f} m from the middle; shown {shot.speed_up:.1f} times faster than real"
@@ -123,7 +124,7 @@ def main() -> None:
             import matplotlib.pyplot as plt
 
             plt.switch_backend("agg")
-        window = Window(settings, original=args.original)
+        window = Window(settings, pilots=("lqr", "ai") if args.what == "race" else (args.pilot,))
         window.save(args.save) if args.save else window.show()
 
 
