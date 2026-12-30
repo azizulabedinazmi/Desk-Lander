@@ -13,12 +13,21 @@ position, speed and tilt. Three facts make it hard:
 
 ## 1. Braking
 
-The original controller follows a path that takes 13 seconds and ends with the engine exactly holding the rocket up. The
-Moon's gravity is 1.6 m/s² and the weakest burn is 2.45, so that ending is impossible there. It fails every time.
+The original controller follows a path that takes 13 seconds and ends with the engine exactly holding the rocket up. This
+one brakes evenly instead. At height `h` and speed `v`, stopping at the ground needs a steady `v² / 2h`. It works that out
+again 100 times a second, so mistakes fix themselves, and it is still braking when it touches down. The same sum gives
+the time left, which steering needs.
 
-This one brakes evenly instead. At height `h` and speed `v`, stopping at the ground needs a steady `v² / 2h`. It works
-that out again 100 times a second, so mistakes fix themselves, and it is still braking when it touches down. That needs
-about 4.3 m/s² of push on the Moon, which the engine can do. The same sum gives the time left, which steering needs.
+This matters in low gravity, where the original never lands on the Moon or Mars. Two things go wrong there:
+
+- **Weak burn, weak steering.** The engine steers by pushing sideways, so a gentle burn turns the rocket slowly. The
+  original reacts just as hard as on Earth, holds the engine at its tilt limit for 80 to 90% of the flight, and swings
+  out of control. With an engine that tilts 30 degrees instead of 15, it goes from 2% to 91% at gravity 6.
+- **It can't hover on the Moon.** Gravity there is 1.6 m/s² and the weakest burn is 2.45, so a path that ends in a hover
+  can't work. The wider engine only gets it to 2%.
+
+Even braking needs about 4.3 m/s² on the Moon, which the engine can do, and the steering below is worked out for the burn
+it will actually have.
 
 ## 2. Steering: LQR
 
@@ -37,7 +46,8 @@ the costs.
 ## 3. Feeling the wind
 
 The rocket knows what its own engine should have done to its speed. Any difference must be the wind. That estimate goes
-into the LQR as one more number, along with a guess that a gust lasts about a second.
+into the LQR as one more number, along with a guess that a gust lasts about a second. Switching it off drops
+landings at wind 2 from 86% to 68%.
 
 ## 4. What still fails
 

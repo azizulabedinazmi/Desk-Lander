@@ -8,6 +8,10 @@ in, and a way to land it on your own desk in a phone video.
 Every point is 500 flights. Both controllers get the same starts and the same gusts, none of them used for tuning. In
 the grey area the engine is too weak for any controller. Numbers: [comparison.md](img/comparison.md).
 
+desk-rocket's own simulation has no ground and stops after 13 seconds. To fly in this one, its controller was adapted to
+sink gently until it touches down. In its own code it does about the same: 96% in calm air on Earth, none on the Moon or
+Mars.
+
 ## Start
 
 Needs Python 3.10 or newer.

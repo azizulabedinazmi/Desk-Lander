@@ -103,7 +103,7 @@ def land(args: argparse.Namespace, settings: Settings) -> None:
     print(
         f"this flight {end}, {abs(shot.flight.feet[-1, 0]):.1f} m from the middle; shown {shot.speed_up:.1f} times faster than real"
     )
-    out = args.out or Path("landing.mp4")
+    out = args.out or Path("out/landing.mp4")
     out.parent.mkdir(parents=True, exist_ok=True)
     render.render(shot, out)
 
