@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from desk_lander.ai import Pilot, observe
+from desk_lander.ai import Pilot
 from desk_lander.flight import ARM, Settings, fly, gusts, random_starts
 
 train = pytest.importorskip("desk_lander.train", reason="needs requirements-train.txt")

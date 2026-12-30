@@ -56,25 +56,25 @@ landings at wind 2 from 86% to 68%.
 About half the flights crash at wind 3. This guide first blamed gusts in the last second, when there's no time left to
 react. The AI pilot below showed that was wrong: it lands 98% in the same gusts, with the same engine.
 
-The real limit is the plan. Braking evenly uses about half the engine's power and takes 16 seconds, so the rocket spends
+The likely limit is the plan. Braking evenly uses about half the engine's power and takes 16 seconds, so the rocket spends
 a long time in the wind and has only a gentle burn to steer with.
 
 ## 5. The AI pilot
 
 The [AI pilot](../desk_lander/ai.py) is a neural network with two layers of 64 units. It gets 19 numbers and gives two:
-engine power and engine tilt. Nobody told it how to land. In [training](../desk_lander/train.py), 4,096 rockets fly at
+engine power and engine tilt. It never sees the LQR or a braking formula. In [training](../desk_lander/train.py), 4,096 rockets fly at
 once. Commands that turned out better than expected become more likely and worse ones less likely (the method is called
 PPO). It practised on 1.7 million flights, which took 15 minutes on a laptop with an RTX 4060.
 
-It scores each touchdown by distance, tilt and speed, with a bonus for a real landing, and every second in the air costs
-a little. The scoring took three tries, and each failure is a good lesson:
+The score for each touchdown counts distance, tilt and speed, with a bonus for a real landing, and every second in the air
+costs a little. On the way down it gets hints that being near the target, slow and upright is good. Early on, many flights
+start lower and more upright, which makes the first landings easier to find. The scoring took three tries, and each failure is a good lesson:
 
 1. The score only noticed speeds close to a landing. It learned to dive into the target at 60 m/s, perfectly upright.
 2. Crashes scored below zero. It learned to fly away, because that put off the bad score.
 3. Time was free. It landed, but floated down for 30 seconds.
 
-**What it discovered.** It falls fast, then brakes late and hard. Real boosters do the same and call it a hoverslam. Median
-flights at wind 3:
+**What it learned.** It falls fast, then brakes late and hard. Real boosters do the same and call it a hoverslam. At wind 3:
 
 | | LQR | AI |
 |---|---|---|
@@ -85,7 +85,19 @@ flights at wind 3:
 Half the time means half the gusts, and a harder burn turns the rocket faster. The two halves only work together: with the
 AI's throttle and the LQR's steering 48% land, and the other way round also 48%.
 
-**Was it fair?** Both see the same things, and neither is told the wind. Three checks, on 400 new flights each:
+**Did it discover that by itself?** Not quite. The cost for time in the air pushed it to hurry, and it worked out how to
+hurry safely. Two 5-minute trials with the same seed show the difference:
+
+| At wind 3 | Time in the air | Falling speed at 100 m | Lands |
+|---|---|---|---|
+| Time is free | 18 s | 23 m/s | 53% |
+| Time costs a little | 9 s | 44 m/s | 69% |
+
+With free time it comes down as gently as the LQR and lands about as often. So the fast plan seems to be most of the
+advantage in wind, more than the neural network. That's one pair of short trials, so take it as a strong hint.
+
+**Was it fair?** Both know the rocket's state and gravity, and neither is told the wind. The LQR is also told the engine's
+power and tilt limit, which the AI isn't. Three checks, on 400 new flights each:
 
 | At wind 3 | LQR | AI |
 |---|---|---|
@@ -95,8 +107,9 @@ AI's throttle and the LQR's steering 48% land, and the other way round also 48%.
 | Its wind sense switched off | | 76% |
 
 **What it costs.** Braking late leaves no room for surprises. With engine power 1.5, which it never trained on, the LQR
-lands 98% and the AI none. With an engine that tilts only 8 degrees it's 100% against 65%. The LQR works out its reactions
-again from the new numbers. The network only knows what it practised. Training on those settings too might fix that, and
+lands 98% and the AI none. With an engine that tilts only 8 degrees it's 100% against 65%. The LQR has two
+advantages here: it's told the engine's limits and works out its reactions again from them, and its tuning included some
+flights with a weak engine and a small tilt. The network isn't told and never practised. Training on those settings too might fix that, and
 an LQR planned around a late, hard burn might close the gap in wind. Neither has been tried.
 
 The LQR's four main gains were tuned on far fewer flights, about 100,000. More tuning of the same plan would help less than

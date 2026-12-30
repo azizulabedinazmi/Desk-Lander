@@ -6,7 +6,7 @@ and a way to land it on your own desk in a phone video.
 ![60 flights each at wind 3: the LQR controller lands 31, the AI pilot 58](img/race.webp)
 
 Same starts, same gusts. The LQR controller on the left was worked out with maths. The AI pilot on the right learned by
-trial and error, and found out for itself to fall fast and brake late.
+trial and error. Its scoring made time in the air cost a little, and it learned to fall fast and brake late.
 
 ![Share of 500 flights that land, for wind and gravity, against desk-rocket's controller](img/comparison.png)
 
@@ -53,12 +53,13 @@ spot with nothing in front of it. The result has no sound.
 
 ```powershell
 .venv\Scripts\python -m pip install -r requirements-train.txt
-.venv\Scripts\python -m desk_lander.train --seed 1 --minutes 15 --out desk_lander/pilot.npz
+.venv\Scripts\python -m pip install --force-reinstall torch --index-url https://download.pytorch.org/whl/cu128
+.venv\Scripts\python -m desk_lander.train --seed 1 --minutes 15 --out work/ai/mine.npz
 ```
 
-This replaces the pilot that comes with it. It needs an NVIDIA graphics card and the GPU build of
-[PyTorch](https://pytorch.org/get-started/locally/) to get results like these in 15 minutes. Without one it's about ten
-times slower.
+The second line is the GPU build, for NVIDIA cards (about 4.5 GB). Skip it without one, but training is then about ten times
+slower. The last number on each line is the average landing rate on separate flights. If it ends in the high 90s, copy
+`work/ai/mine.npz` over `desk_lander/pilot.npz` to fly it.
 
 ## How it works
 
@@ -66,11 +67,12 @@ times slower.
 
 ## Limits
 
-- The AI pilot only trained on wind up to 4 and gravity 1.5 to 19, with the standard engine. Change the engine and it can
-  crash every time, where the LQR adapts.
+- The AI pilot only trained on wind up to 4 and gravity 1.5 to 19, with the standard engine. It isn't told
+  when the engine changes: with engine power 1.5 it never lands, where the LQR lands 98%.
 - Both pilots know their own position, speed and tilt exactly. A real rocket has to estimate them.
 - The flight is 2D, with no air drag and no fuel burned off.
-- The gains were tuned for these settings by random search. Other rockets need tuning again.
+- The LQR works out its reactions from the engine's limits, but its four main gains were tuned by random search for this
+  rocket. A very different one needs tuning again.
 
 ## Credits
 
