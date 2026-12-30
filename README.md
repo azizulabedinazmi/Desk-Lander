@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="img/race.webp" width="100%" alt="Animation: 60 landings each in the same gusts. The first LQR lands 31, the late-braking LQR 35, the AI pilot 58"/>
-</p>
+![Animation: 60 landings each in the same gusts. The first LQR lands 31, the late-braking LQR 35, the AI pilot 58](img/race.webp)
 
 <h1 align="center">Desk-Lander</h1>
 
